@@ -1,0 +1,146 @@
+import { createContext, useContext, useEffect, useMemo, useState } from "react"; import { Card, CardContent } from "@/components/ui/card"; import { Button } from "@/components/ui/button"; import { Input } from "@/components/ui/input"; import { ShoppingCart, LogOut, BarChart3, Settings, Users, Package, CreditCard, Shield, } from "lucide-react"; import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, } from "recharts";
+
+/********************
+
+FAKE BACKEND LAYER ********************/ const fakeAPI = { login: async (email) => { return { id: Date.now(), email, role: email.includes("admin") ? "admin" : "user", company: "Unicorn SaaS Inc", }; }, fetchProducts: async () => { return JSON.parse(localStorage.getItem("products") || "[]"); }, saveProducts: async (products) => { localStorage.setItem("products", JSON.stringify(products)); }, saveOrders: async (orders) => { localStorage.setItem("orders", JSON.stringify(orders)); }, };
+
+
+/********************
+
+AUTH CONTEXT ********************/ const AuthContext = createContext(null); const useAuth = () => useContext(AuthContext);
+
+
+function AuthProvider({ children }) { const [user, setUser] = useState(null);
+
+const login = async (email, password) => { const u = await fakeAPI.login(email, password); setUser(u); };
+
+const logout = () => setUser(null);
+
+return ( <AuthContext.Provider value={{ user, login, logout }}> {children} </AuthContext.Provider> ); }
+
+/********************
+
+APP ********************/ export default function App() { return ( <AuthProvider> <SaaSDashboard /> </AuthProvider> ); }
+
+
+function SaaSDashboard() { const { user, login, logout } = useAuth();
+
+const [page, setPage] = useState("dashboard"); const [products, setProducts] = useState([]); const [orders, setOrders] = useState([]);
+
+const [loginForm, setLoginForm] = useState({ email: "", password: "" }); const [newProduct, setNewProduct] = useState({ name: "", price: "", desc: "" });
+
+const [cart, setCart] = useState([]);
+
+useEffect(() => { fakeAPI.fetchProducts().then(setProducts); }, []);
+
+useEffect(() => { fakeAPI.saveProducts(products); }, [products]);
+
+useEffect(() => { fakeAPI.saveOrders(orders); }, [orders]);
+
+const totalRevenue = useMemo( () => orders.reduce((a, b) => a + b.total, 0), [orders] );
+
+const chartData = useMemo(() => { return orders.slice(-7).map((o, i) => ({ name: "Order " + (i + 1), total: o.total, })); }, [orders]);
+
+const handleLogin = () => login(loginForm.email, loginForm.password);
+
+const addProduct = () => { if (!newProduct.name) return; setProducts([ ...products, { id: Date.now(), ...newProduct, price: Number(newProduct.price) }, ]); setNewProduct({ name: "", price: "", desc: "" }); };
+
+const addToCart = (p) => setCart([...cart, p]);
+
+const checkout = () => { if (!cart.length) return;
+
+const order = {
+  id: Date.now(),
+  items: cart,
+  total: cart.reduce((a, b) => a + b.price, 0),
+  date: new Date().toISOString(),
+};
+
+setOrders([order, ...orders]);
+setCart([]);
+
+};
+
+/********************
+
+LOGIN PAGE ********************/ if (!user) { return (
+
+ <div className="min-h-screen flex items-center justify-center bg-black text-white">
+   <Card className="w-96 bg-gray-900 border border-purple-700">
+     <CardContent className="p-4">
+       <h2 className="flex items-center gap-2 mb-4">
+         <Shield /> Unicorn SaaS Login
+       </h2><Input
+     placeholder="Email (try admin@demo.com)"
+     className="mb-2"
+     onChange={(e) =>
+       setLoginForm({ ...loginForm, email: e.target.value })
+     }
+   />
+   <Input
+     type="password"
+     placeholder="Password"
+     className="mb-3"
+     onChange={(e) =>
+       setLoginForm({ ...loginForm, password: e.target.value })
+     }
+   />
+
+   <Button className="w-full bg-purple-600" onClick={handleLogin}>
+     دخول النظام
+   </Button>
+ </CardContent>
+
+   </Card>
+ </div>
+);
+
+}
+
+/********************
+
+DASHBOARD SHELL *******************/ return ( <div className="min-h-screen bg-gray-950 text-white flex"> {/ SIDEBAR */}
+
+ <div className="w-64 bg-black border-r border-gray-800 p-4 space-y-3">
+   <h1 className="text-xl font-bold">🦄 Unicorn SaaS</h1>
+   <p className="text-sm text-gray-400">{user.company}</p><Button onClick={() => setPage("dashboard")} className="w-full"> <BarChart3 /> Dashboard </Button> <Button onClick={() => setPage("products")} className="w-full"> <Package /> Products </Button> <Button onClick={() => setPage("orders")} className="w-full"> <ShoppingCart /> Orders </Button> <Button onClick={() => setPage("analytics")} className="w-full"> <BarChart3 /> Analytics </Button> <Button onClick={() => setPage("billing")} className="w-full"> <CreditCard /> Billing </Button> <Button onClick={logout} className="w-full bg-red-600"> <LogOut /> Logout </Button>
+
+ </div>{/* MAIN */}
+
+ <div className="flex-1 p-6">
+   {/* DASHBOARD */}
+   {page === "dashboard" && (
+     <div className="grid md:grid-cols-3 gap-4">
+       <Card><CardContent className="p-4">👤 {user.email}</CardContent></Card>
+       <Card><CardContent className="p-4">📦 {products.length} Products</CardContent></Card>
+       <Card><CardContent className="p-4">💰 {totalRevenue} DT Revenue</CardContent></Card>
+     </div>
+   )}{/* PRODUCTS */} {page === "products" && ( <div> <div className="grid md:grid-cols-3 gap-4"> {products.map((p) => ( <Card key={p.id} className="bg-gray-900"> <CardContent className="p-4"> <h2 className="font-bold">{p.name}</h2> <p className="text-gray-400">{p.desc}</p> <p className="text-green-400">{p.price} DT</p> <Button onClick={() => addToCart(p)}>Add</Button> </CardContent> </Card> ))} </div>
+
+<Card className="mt-6 bg-gray-900">
+     <CardContent className="p-4">
+       <h3 className="mb-2">➕ Add Product</h3>
+       <Input placeholder="Name" className="mb-2" onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} />
+       <Input placeholder="Price" className="mb-2" onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} />
+       <Input placeholder="Desc" className="mb-2" onChange={(e) => setNewProduct({ ...newProduct, desc: e.target.value })} />
+       <Button onClick={addProduct}>Create</Button>
+     </CardContent>
+   </Card>
+
+   <Button className="mt-4 bg-green-600" onClick={checkout}>
+     Checkout ({cart.length})
+   </Button>
+ </div>
+
+)}
+
+{/* ORDERS */} {page === "orders" && ( <div className="space-y-3"> {orders.map((o) => ( <Card key={o.id} className="bg-gray-900"> <CardContent className="p-4"> 📅 {o.date} — 💰 {o.total} DT </CardContent> </Card> ))} </div> )}
+
+{/* ANALYTICS */} {page === "analytics" && ( <Card className="bg-gray-900"> <CardContent className="p-4 h-96"> <ResponsiveContainer> <LineChart data={chartData}> <XAxis dataKey="name" /> <YAxis /> <Tooltip /> <Line type="monotone" dataKey="total" stroke="#a855f7" /> </LineChart> </ResponsiveContainer> </CardContent> </Card> )}
+
+{/* BILLING */} {page === "billing" && ( <Card className="bg-gray-900"> <CardContent className="p-4"> <h2 className="mb-2">💳 Billing (Stripe Ready UI)</h2> <p className="text-gray-400">Upgrade to Pro plan to unlock AI + Automation</p> <Button className="mt-3 bg-purple-600">Upgrade Plan</Button> </CardContent> </Card> )}
+
+ </div>
+</div>
+
+); }
